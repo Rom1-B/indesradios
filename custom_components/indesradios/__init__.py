@@ -51,7 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for s in entry_streams(entry):
         if s.get("url"):
             key = f"{entry.entry_id}/{s['id']}"
-            relay.add(RelayStream(key, s["label"], entry.data[CONF_HOST], s["id_mds"], s["url"]))
+            relay.add(RelayStream(key, s["label"], entry.data[CONF_HOST], s["id_mds"], s["url"], s.get("image")))
             keys.append(key)
     entry.runtime_data = (relay, keys)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

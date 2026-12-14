@@ -39,6 +39,7 @@ class RelayStream:
     host: str
     id_mds: str
     url: str
+    image: str | None = None  # stream logo from the catalog
     now_playing: NowPlaying | None = None  # injected into the stream as soon as the API reports it
     shown: NowPlaying | None = None  # exposed by the sensor, SENSOR_DELAY_SECONDS later
     last_served: float = 0.0  # loop time of the last audio chunk sent to a player

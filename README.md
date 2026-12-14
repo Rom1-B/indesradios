@@ -36,7 +36,7 @@ Manual install: copy `custom_components/indesradios/` to `/homeassistant/custom_
 - Catalog and titles come from the GraphQL API every radio site serves at `https://<radio-host>/graphql` (`RadiosHosts`, `Radiostreams`, `Webradios`, `TitleDiffusions`); it is undocumented and may change.
 - The stations' own stream URLs (`streams.lesindesradios.fr`) refuse calls outside their websites, so the relay uses the public stream URLs listed by Radio Browser, matched by name and editable in the config flow.
 - The relay is its own asyncio server answering raw HTTP/1.0 like an Icecast server, not an HA view, so it never goes through remote access.
-- HA's Sonos integration only starts Radio Browser media sources as radios, so on Sonos play the sensor's `sonos_url` (for example as a `custom:sonos-card` custom favorite) rather than the media source item; other players can use the media source or `stream_url`.
+- HA's Sonos integration only starts Radio Browser media sources as radios, so the media source hands a Sonos target the `x-rincon-mp3radio://` URL (the sensor's `sonos_url`, also usable as a `custom:sonos-card` custom favorite) and any other player the plain `stream_url`.
 - Sonos players are recognized by their `User-Agent` header.
 
 ## 🛠️ Development

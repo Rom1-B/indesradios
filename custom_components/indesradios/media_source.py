@@ -1,7 +1,7 @@
 """Media source listing the relayed streams, playable on any media player.
 
 Sonos only shows the injected titles when started as a radio (`x-rincon-mp3radio://`), which HA's Sonos integration
-does for Radio Browser items only: on Sonos, play the sensor's `sonos_url` attribute instead.
+does for Radio Browser items only: a Sonos target gets the `x-rincon-mp3radio://` URL, which it passes through as is.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
 from homeassistant.components.media_source import BrowseMediaSource, MediaSource, MediaSourceItem, PlayMedia, Unresolvable
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from . import relays, stream_url
 from .const import DOMAIN
@@ -36,7 +37,11 @@ class IndesMediaSource(MediaSource):
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         if (found := self._streams().get(item.identifier)) is None:
             raise Unresolvable(f"Unknown stream {item.identifier}")
-        return PlayMedia(await stream_url(self.hass, found[0], item.identifier), "audio/mpeg")
+        url = await stream_url(self.hass, found[0], item.identifier)
+        target = item.target_media_player and er.async_get(self.hass).async_get(item.target_media_player)
+        if target and target.platform == "sonos":
+            url = f"x-rincon-mp3radio://{url}"
+        return PlayMedia(url, "audio/mpeg")
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         children = [
@@ -44,8 +49,9 @@ class IndesMediaSource(MediaSource):
                 domain=DOMAIN,
                 identifier=key,
                 media_class=MediaClass.CHANNEL,
-                media_content_type=MediaType.MUSIC,
+                media_content_type="audio/mpeg",  # Sonos only lists media source items of an audio/ type
                 title=stream.label,
+                thumbnail=stream.image,
                 can_play=True,
                 can_expand=False,
             )

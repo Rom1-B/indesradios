@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.components.media_source import async_browse_media, async_resolve_media
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -13,7 +14,7 @@ from custom_components.indesradios.api import Stream
 from custom_components.indesradios.const import CONF_HOST, CONF_PORT, CONF_STREAMS, DEFAULT_PORT, DOMAIN
 
 STREAMS = [
-    {"id": "main", "label": "Oüi FM", "id_mds": "1", "image": None, "url": "https://up/ouifm.mp3"},
+    {"id": "main", "label": "Oüi FM", "id_mds": "1", "image": "https://img/ouifm.jpeg", "url": "https://up/ouifm.mp3"},
     {"id": "w80", "label": "Oüi FM Rock 80's", "id_mds": "2", "image": None, "url": ""},
 ]
 
@@ -43,8 +44,15 @@ async def test_setup_creates_a_sensor_and_a_media_item_per_relayed_stream(socket
 
         root = await async_browse_media(hass, f"media-source://{DOMAIN}")
         assert [c.title for c in root.children] == ["Oüi FM"]
-        resolved = await async_resolve_media(hass, root.children[0].media_content_id, None)
-        assert resolved.url == attrs["stream_url"]
+        assert root.children[0].media_content_type.startswith("audio/")  # Sonos hides media source items otherwise
+        assert root.children[0].thumbnail == "https://img/ouifm.jpeg"
+        item_id = root.children[0].media_content_id
+        assert (await async_resolve_media(hass, item_id, None)).url == attrs["stream_url"]
+        registry = er.async_get(hass)
+        sonos = registry.async_get_or_create("media_player", "sonos", "RINCON_1").entity_id
+        vlc = registry.async_get_or_create("media_player", "vlc_telnet", "vlc_1").entity_id
+        assert (await async_resolve_media(hass, item_id, sonos)).url == attrs["sonos_url"]
+        assert (await async_resolve_media(hass, item_id, vlc)).url == attrs["stream_url"]
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert DOMAIN not in hass.data
