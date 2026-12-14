@@ -1,0 +1,85 @@
+name: Rapport de bug / Bug report
+description: Signaler un problème sur l'intégration / Report a problem with the integration
+labels: ["bug"]
+body:
+  - type: checkboxes
+    attributes:
+      label: Checklist
+      options:
+        - label: J'ai cherché dans les issues existantes et je n'ai pas trouvé de doublon / I searched existing issues and didn't find a duplicate
+          required: true
+        - label: J'utilise la dernière version (voir `manifest.json` ou HACS) / I'm running the latest release (check `manifest.json` or HACS)
+          required: true
+
+  - type: dropdown
+    attributes:
+      label: Où se situe le problème ? / Where does the problem show up?
+      options:
+        - Lecture du flux / Stream playback
+        - Titre ou pochette / Title or cover
+        - Configuration / Config flow
+        - Installation (HACS)
+        - Autre / Other
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Que s'est-il passé ? / What happened?
+      description: Décris le problème le plus clairement possible. / Describe the bug as clearly as possible.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: À quoi tu t'attendais à la place / What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Étapes pour reproduire / Steps to reproduce
+      placeholder: |
+        1. Ajouter la radio... / Add the radio...
+        2. Lire le flux sur... / Play the stream on...
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Radio et flux concernés / Radio and stream involved
+      placeholder: Oüi FM, Oüi FM Rock 90's
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Lecteur / Player
+      placeholder: Sonos One SL, VLC, ...
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Version de Home Assistant Core / Home Assistant Core version
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Version de Les Indés Radios / Les Indés Radios version
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Logs pertinents / Relevant logs
+      description: >
+        Réglages > Système > Journaux, filtré sur `indesradios`. Pour plus de détails, activer d'abord le niveau debug
+        avec l'action `logger.set_level` (`custom_components.indesradios: debug`) et reproduire le problème.
+
+
+        Settings > System > Logs, filtered on `indesradios`. For more detail, first enable debug logging with the
+        `logger.set_level` action (`custom_components.indesradios: debug`) and reproduce the problem.
+      render: text

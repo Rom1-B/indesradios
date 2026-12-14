@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Radio",
+        "description": "Pick a radio of Les Indés Radios.",
+        "data": {
+          "host": "Radio"
+        }
+      },
+      "streams": {
+        "title": "Streams",
+        "description": "Main program, regional variants and webradios to relay.",
+        "data": {
+          "streams": "Streams"
+        }
+      },
+      "urls": {
+        "title": "Stream URLs",
+        "description": "Public stream URL of each stream, prefilled from Radio Browser when found. A stream left empty is not relayed."
+      }
+    },
+    "error": {
+      "cannot_connect": "Les Indés Radios API is unreachable.",
+      "no_stream": "Select at least one stream."
+    },
+    "abort": {
+      "already_configured": "This radio is already configured.",
+      "cannot_connect": "Les Indés Radios API is unreachable."
+    }
+  },
+  "options": {
+    "step": {
+      "streams": {
+        "title": "Streams",
+        "description": "Main program, regional variants and webradios to relay.",
+        "data": {
+          "streams": "Streams"
+        }
+      },
+      "urls": {
+        "title": "Stream URLs",
+        "description": "Public stream URL of each stream. A stream left empty is not relayed."
+      }
+    },
+    "error": {
+      "no_stream": "Select at least one stream."
+    },
+    "abort": {
+      "cannot_connect": "Les Indés Radios API is unreachable."
+    }
+  }
+}

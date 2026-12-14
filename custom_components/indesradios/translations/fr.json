@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Radio",
+        "description": "Choisissez une radio des Indés Radios.",
+        "data": {
+          "host": "Radio"
+        }
+      },
+      "streams": {
+        "title": "Flux",
+        "description": "Programme principal, déclinaisons régionales et webradios à relayer.",
+        "data": {
+          "streams": "Flux"
+        }
+      },
+      "urls": {
+        "title": "Adresses des flux",
+        "description": "Adresse publique de chaque flux, préremplie depuis Radio Browser quand elle est trouvée. Un flux laissé vide n'est pas relayé."
+      }
+    },
+    "error": {
+      "cannot_connect": "L'API des Indés Radios est injoignable.",
+      "no_stream": "Sélectionnez au moins un flux."
+    },
+    "abort": {
+      "already_configured": "Cette radio est déjà configurée.",
+      "cannot_connect": "L'API des Indés Radios est injoignable."
+    }
+  },
+  "options": {
+    "step": {
+      "streams": {
+        "title": "Flux",
+        "description": "Programme principal, déclinaisons régionales et webradios à relayer.",
+        "data": {
+          "streams": "Flux"
+        }
+      },
+      "urls": {
+        "title": "Adresses des flux",
+        "description": "Adresse publique de chaque flux. Un flux laissé vide n'est pas relayé."
+      }
+    },
+    "error": {
+      "no_stream": "Sélectionnez au moins un flux."
+    },
+    "abort": {
+      "cannot_connect": "L'API des Indés Radios est injoignable."
+    }
+  }
+}

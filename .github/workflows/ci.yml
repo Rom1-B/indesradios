@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * 0"
+
+permissions: {}
+
+jobs:
+  python:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      coverage: ${{ steps.coverage.outputs.pct }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: |
+          printf "## Python coverage\n\n" >> "$GITHUB_STEP_SUMMARY"
+          pytest tests/ --cov=custom_components/indesradios --cov-report=term \
+            --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-report=json:coverage.json
+      - id: coverage
+        run: echo "pct=$(jq -r .totals.percent_covered_display coverage.json)" >> "$GITHUB_OUTPUT"
+
+  badges:
+    needs: [python]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: badges
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Publish the coverage badge to the badges branch
+        env:
+          PYTHON_PCT: ${{ needs.python.outputs.coverage }}
+        run: |
+          if git fetch --depth=1 origin badges:refs/remotes/origin/badges; then
+            git switch -c badges origin/badges
+          else
+            git switch --orphan badges
+          fi
+          color=red
+          if [ "$PYTHON_PCT" -ge 90 ]; then color=brightgreen
+          elif [ "$PYTHON_PCT" -ge 80 ]; then color=green
+          elif [ "$PYTHON_PCT" -ge 70 ]; then color=yellowgreen
+          elif [ "$PYTHON_PCT" -ge 60 ]; then color=yellow
+          elif [ "$PYTHON_PCT" -ge 50 ]; then color=orange
+          fi
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$PYTHON_PCT" "$color" > coverage-python.json
+          git add coverage-python.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update coverage badge"
+          git push origin badges
+
+  hassfest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+
+  hacs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: integration
+
+  release:
+    needs: [python, hassfest, hacs]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for a new version
+        id: version
+        run: |
+          VERSION=$(jq -r .version custom_components/indesradios/manifest.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse "refs/tags/$VERSION" >/dev/null 2>&1; then
+            echo "Tag $VERSION already exists, skipping."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tag the release
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag "$VERSION"
+          git push origin "$VERSION"
+
+      - name: Generate release notes with git-cliff
+        if: steps.version.outputs.new == 'true'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
+        id: cliff
+        with:
+          config: cliff.toml
+          args: --tag ${{ steps.version.outputs.version }} --latest
+
+      - name: Create the GitHub release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Via env, never inlined in the script: commit messages could break or inject shell.
+          NOTES: ${{ steps.cliff.outputs.content }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          PREV_TAG=$(git tag --sort=-v:refname | sed -n '2p')
+
+          {
+            printf '%s\n' "$NOTES"
+            echo
+            if [ -n "$PREV_TAG" ]; then
+              echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$PREV_TAG...$VERSION"
+            fi
+          } > /tmp/release-notes.md
+
+          gh release create "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$VERSION" \
+            --notes-file /tmp/release-notes.md \
+            --target "$GITHUB_SHA"
