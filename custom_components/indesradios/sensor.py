@@ -11,11 +11,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import stream_url
 from .const import CONF_HOST, DOMAIN, SIGNAL_NOW_PLAYING
-from .relay import RelayServer, RelayStream
+from .relay import RelayStream
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    relay: RelayServer = hass.data[DOMAIN]
+    relay, keys = entry.runtime_data
     device = DeviceInfo(
         identifiers={(DOMAIN, entry.data[CONF_HOST])},
         name=entry.title,
@@ -23,7 +23,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=f"https://{entry.data[CONF_HOST]}",
     )
-    async_add_entities([NowPlayingSensor(relay.streams[key], device, await stream_url(hass, key)) for key in entry.runtime_data])
+    async_add_entities([NowPlayingSensor(relay.streams[key], device, await stream_url(hass, relay.port, key)) for key in keys])
 
 
 class NowPlayingSensor(SensorEntity):

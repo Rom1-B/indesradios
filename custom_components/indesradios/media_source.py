@@ -10,9 +10,9 @@ from homeassistant.components.media_player import BrowseError, MediaClass, Media
 from homeassistant.components.media_source import BrowseMediaSource, MediaSource, MediaSourceItem, PlayMedia, Unresolvable
 from homeassistant.core import HomeAssistant
 
-from . import stream_url
+from . import relays, stream_url
 from .const import DOMAIN
-from .relay import RelayServer
+from .relay import RelayStream
 
 
 async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
@@ -26,16 +26,17 @@ class IndesMediaSource(MediaSource):
         super().__init__(DOMAIN)
         self.hass = hass
 
-    def _relay(self) -> RelayServer:
-        relay = self.hass.data.get(DOMAIN)
-        if relay is None:
+    def _streams(self) -> dict[str, tuple[int, RelayStream]]:
+        """Relayed streams of every relay server, by key, with their server's port."""
+        streams = {key: (port, s) for port, relay in relays(self.hass).items() for key, s in relay.streams.items()}
+        if not streams:
             raise BrowseError("No radio configured")
-        return relay
+        return streams
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
-        if item.identifier not in self._relay().streams:
+        if (found := self._streams().get(item.identifier)) is None:
             raise Unresolvable(f"Unknown stream {item.identifier}")
-        return PlayMedia(await stream_url(self.hass, item.identifier), "audio/mpeg")
+        return PlayMedia(await stream_url(self.hass, found[0], item.identifier), "audio/mpeg")
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         children = [
@@ -48,7 +49,7 @@ class IndesMediaSource(MediaSource):
                 can_play=True,
                 can_expand=False,
             )
-            for key, stream in sorted(self._relay().streams.items(), key=lambda kv: kv[1].label)
+            for key, (_, stream) in sorted(self._streams().items(), key=lambda kv: kv[1][1].label)
         ]
         return BrowseMediaSource(
             domain=DOMAIN,

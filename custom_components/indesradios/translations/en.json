@@ -12,7 +12,11 @@
         "title": "Streams",
         "description": "Main program, regional variants and webradios to relay.",
         "data": {
-          "streams": "Streams"
+          "streams": "Streams",
+          "port": "Relay port"
+        },
+        "data_description": {
+          "port": "Port of the HA host the players fetch the streams from; radios sharing a port share one relay."
         }
       },
       "urls": {
@@ -35,7 +39,11 @@
         "title": "Streams",
         "description": "Main program, regional variants and webradios to relay.",
         "data": {
-          "streams": "Streams"
+          "streams": "Streams",
+          "port": "Relay port"
+        },
+        "data_description": {
+          "port": "Port of the HA host the players fetch the streams from; radios sharing a port share one relay."
         }
       },
       "urls": {

@@ -40,9 +40,10 @@ async def start_upstream() -> tuple[web.AppRunner, str]:
     return runner, f"http://127.0.0.1:{port}/live.mp3"
 
 
-async def fetch(port: int, path: str, icy: bool) -> tuple[bytes, bytes]:
+async def fetch(port: int, path: str, icy: bool, agent: str = "VLC/3.0.20 LibVLC/3.0.20") -> tuple[bytes, bytes]:
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
-    writer.write(f"GET {path} HTTP/1.1\r\nHost: x\r\n{'Icy-MetaData: 1' + chr(13) + chr(10) if icy else ''}\r\n".encode())
+    meta = "Icy-MetaData: 1\r\n" if icy else ""
+    writer.write(f"GET {path} HTTP/1.1\r\nHost: x\r\nUser-Agent: {agent}\r\n{meta}\r\n".encode())
     await writer.drain()
     data = await asyncio.wait_for(reader.read(), 10)
     writer.close()
@@ -58,11 +59,16 @@ async def test_relay_injects_the_title_on_air_and_keeps_the_audio_intact(socket_
         await relay.async_start()
         relay.add(RelayStream("entry/abc", "Oüi FM", "www.ouifm.fr", "123", url))
         try:
-            head, body = await fetch(relay.port, "/entry/abc.mp3", icy=True)
+            head, body = await fetch(relay.port, "/entry/abc.mp3", icy=True, agent="Linux UPnP/1.0 Sonos/95.0-77060 (ZPS38)")
             assert head.startswith(b"HTTP/1.0 200 OK") and f"icy-metaint: {METAINT}".encode() in head
             audio, metas = parse_icy(body, METAINT)
             assert audio == AUDIO
             assert "StreamTitle='TYPE=SNG|TITLE Basket Case|ARTIST Green Day|ALBUM Oüi FM';" in metas
+
+            _, body = await fetch(relay.port, "/entry/abc.mp3", icy=True)
+            audio, metas = parse_icy(body, METAINT)
+            assert audio == AUDIO
+            assert "StreamTitle='Green Day - Basket Case';" in metas
             assert relay.streams["entry/abc"].last_served > 0
 
             head, body = await fetch(relay.port, "/entry/abc.mp3", icy=False)

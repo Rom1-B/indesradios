@@ -12,7 +12,11 @@
         "title": "Flux",
         "description": "Programme principal, déclinaisons régionales et webradios à relayer.",
         "data": {
-          "streams": "Flux"
+          "streams": "Flux",
+          "port": "Port du relais"
+        },
+        "data_description": {
+          "port": "Port de l'hôte HA sur lequel les lecteurs récupèrent les flux ; les radios qui partagent un port partagent un relais."
         }
       },
       "urls": {
@@ -35,7 +39,11 @@
         "title": "Flux",
         "description": "Programme principal, déclinaisons régionales et webradios à relayer.",
         "data": {
-          "streams": "Flux"
+          "streams": "Flux",
+          "port": "Port du relais"
+        },
+        "data_description": {
+          "port": "Port de l'hôte HA sur lequel les lecteurs récupèrent les flux ; les radios qui partagent un port partagent un relais."
         }
       },
       "urls": {

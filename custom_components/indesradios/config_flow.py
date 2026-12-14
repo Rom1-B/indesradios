@@ -10,6 +10,9 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -19,9 +22,9 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from . import entry_streams
+from . import entry_port, entry_streams
 from .api import IndesApiError, IndesClient, Stream
-from .const import CONF_HOST, CONF_STREAMS, DOMAIN
+from .const import CONF_HOST, CONF_PORT, CONF_STREAMS, DEFAULT_PORT, DOMAIN
 
 
 class StreamsMixin:
@@ -31,6 +34,7 @@ class StreamsMixin:
     catalog: list[Stream]
     chosen: list[Stream]
     current: dict[str, str]
+    port: int
 
     def _client(self) -> IndesClient:
         return IndesClient(async_get_clientsession(self.hass))
@@ -42,7 +46,11 @@ class StreamsMixin:
             {
                 vol.Required(CONF_STREAMS, default=default): SelectSelector(
                     SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
-                )
+                ),
+                # Shared by the radios using the same port; another port starts another relay server.
+                vol.Required(CONF_PORT, default=self.port): vol.All(
+                    NumberSelector(NumberSelectorConfig(min=1024, max=65535, mode=NumberSelectorMode.BOX)), vol.Coerce(int)
+                ),
             }
         )
         return self.async_show_form(step_id="streams", data_schema=schema, errors=errors or {})
@@ -51,6 +59,7 @@ class StreamsMixin:
         if user_input is None:
             return self._streams_form()
         self.chosen = [s for s in self.catalog if s.id in user_input[CONF_STREAMS]]
+        self.port = user_input[CONF_PORT]
         if not self.chosen:
             return self._streams_form({"base": "no_stream"})
         return await self.async_step_urls()
@@ -87,6 +96,7 @@ class IndesRadiosConfigFlow(StreamsMixin, ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self.current = {}
+        self.port = DEFAULT_PORT
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -114,7 +124,7 @@ class IndesRadiosConfigFlow(StreamsMixin, ConfigFlow, domain=DOMAIN):
 
     def _finish(self, streams: list[dict]) -> ConfigFlowResult:
         main = next((s.label for s in self.catalog if s.type == "RADIO"), self.host.removeprefix("www."))
-        return self.async_create_entry(title=main, data={CONF_HOST: self.host, CONF_STREAMS: streams})
+        return self.async_create_entry(title=main, data={CONF_HOST: self.host, CONF_STREAMS: streams, CONF_PORT: self.port})
 
     @staticmethod
     @callback
@@ -123,11 +133,12 @@ class IndesRadiosConfigFlow(StreamsMixin, ConfigFlow, domain=DOMAIN):
 
 
 class IndesRadiosOptionsFlow(StreamsMixin, OptionsFlow):
-    """Change the selected streams or their URLs."""
+    """Change the selected streams, their URLs or the relay port."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self.host = self.config_entry.data[CONF_HOST]
         self.current = {s["id"]: s["url"] for s in entry_streams(self.config_entry)}
+        self.port = entry_port(self.config_entry)
         try:
             self.catalog = await self._client().streams(self.host)
         except IndesApiError:
@@ -135,4 +146,4 @@ class IndesRadiosOptionsFlow(StreamsMixin, OptionsFlow):
         return await self.async_step_streams()
 
     def _finish(self, streams: list[dict]) -> ConfigFlowResult:
-        return self.async_create_entry(data={CONF_STREAMS: streams})
+        return self.async_create_entry(data={CONF_STREAMS: streams, CONF_PORT: self.port})

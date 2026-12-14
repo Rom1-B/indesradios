@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_call_later
 
 from .api import IndesApiError, IndesClient, NowPlaying
 from .const import POLL_SECONDS, SIGNAL_NOW_PLAYING
-from .icy import METAINT, IcyInjector, stream_title
+from .icy import METAINT, IcyInjector, format_title, stream_title
 
 _LOGGER = logging.getLogger(__name__)
 UPSTREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=10, sock_read=30)
@@ -147,7 +147,8 @@ class RelayServer:
                 writer.write(b"HTTP/1.0 404 Not Found\r\n\r\n")
                 return
             _LOGGER.debug("%s %s from %s (%s)", method, stream.label, peer, headers.get("user-agent"))
-            await self._serve(stream, method, headers.get("icy-metadata") == "1", writer)
+            sonos = "sonos" in headers.get("user-agent", "").lower()
+            await self._serve(stream, method, headers.get("icy-metadata") == "1", sonos, writer)
         except aiohttp.ClientError as err:
             _LOGGER.warning("Upstream of %s failed: %s", stream.label if stream else peer, err)
         except (ConnectionError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError) as err:
@@ -160,7 +161,8 @@ class RelayServer:
             _LOGGER.debug("Connection from %s closed", peer)
             writer.close()
 
-    async def _serve(self, stream: RelayStream, method: str, want_meta: bool, writer: asyncio.StreamWriter) -> None:
+    async def _serve(self, stream: RelayStream, method: str, want_meta: bool, sonos: bool, writer: asyncio.StreamWriter) -> None:
+        """Sonos parses the `TYPE=SNG|..` title into title, artist and album; other players get `Artist - Title`."""
         async with self.session.get(
             stream.url, headers={"User-Agent": "HomeAssistant-indesradios/0.1"}, timeout=UPSTREAM_TIMEOUT
         ) as upstream:
@@ -182,7 +184,12 @@ class RelayServer:
             async for chunk in upstream.content.iter_chunked(4096):
                 if want_meta:
                     now = stream.now_playing
-                    text = stream.label if now is None else stream_title(now.artist, now.title, stream.label)
+                    if now is None:
+                        text = stream.label
+                    elif sonos:
+                        text = stream_title(now.artist, now.title, stream.label)
+                    else:
+                        text = format_title(now.artist, now.title) or stream.label
                     writer.writelines(injector.feed(chunk, text))
                 else:
                     writer.write(chunk)
